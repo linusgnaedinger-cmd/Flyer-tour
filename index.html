@@ -708,6 +708,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .btn { display: inline-block; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 7px; padding: 7px 11px; font-size: 14px; text-decoration: none; cursor: pointer; }
   .btn.light { background: var(--card); color: var(--accent); }
+  .btn.big { display: block; width: 100%; margin-top: 10px; padding: 11px; font-size: 15px; }
   .btn[disabled] { opacity: .5; cursor: default; }
   .stop { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; display: grid; grid-template-columns: 30px 1fr; gap: 8px; }
   .stop.next { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -957,7 +958,8 @@ function renderDay(fit) {
     <div class="bar"><span style="width:${st.pct}%"></span></div>
     <div class="meta">${fmtMin(st.minDone)} von ${fmtMin(d.minutes)} geschafft, ${st.firmsDone} von ${st.firms} Flyern eingeworfen</div>
     <div class="actions">
-      ${next ? `<a class="btn" target="_blank" rel="noopener" href="${navUrl(next, "auto")}">Navigation zu Stopp ${d.stops.indexOf(next) + 1}</a>` : `<span class="meta">Alles erledigt für heute.</span>`}
+      ${next ? `<button class="btn go" data-i="${d.stops.indexOf(next)}">Stopp ${d.stops.indexOf(next) + 1} eingeworfen, weiter</button>
+      <a class="btn light" target="_blank" rel="noopener" href="${navUrl(next, "auto")}">Navigation zu Stopp ${d.stops.indexOf(next) + 1}</a>` : `<span class="meta">Alles erledigt für heute.</span>`}
       ${partLinks(open, d)}
       <button class="btn light" id="locate">Mein Standort</button>
     </div></div>
@@ -975,6 +977,7 @@ function renderDay(fit) {
         <label for="f-${f.id}"><span class="fname">${esc(f.name)}</span>
         <span class="fsub"><span class="tag" style="background:${CAT_COLORS[f.cat]}">${f.cat}</span>${esc(f.spec)}</span>
         ${f.hours ? `<span class="fsub">${esc(f.hours)}</span>` : ""}</label></div>`).join("")}
+      ${s === next ? `<button class="btn go big" data-i="${i}">Eingeworfen, weiter${open[1] ? " zu Stopp " + (d.stops.indexOf(open[1]) + 1) : ""}</button>` : ""}
       <div class="links"><a target="_blank" rel="noopener" href="${navUrl(s, s.mode)}">Route hierher</a>${s.firms[0].phone ? `<a href="tel:${esc(s.firms[0].phone.replace(/\s/g, ""))}">${esc(s.firms[0].phone)}</a>` : ""}</div>
       </div></div>`;
   });
@@ -993,6 +996,15 @@ function renderDay(fit) {
     if (cb.checked) done[cb.dataset.id] = Date.now(); else delete done[cb.dataset.id];
     save(); const y = document.getElementById("panel").scrollTop; const wy = window.scrollY;
     render(false); document.getElementById("panel").scrollTop = y; window.scrollTo(0, wy);
+  });
+  document.querySelectorAll(".go").forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, s = d.stops[i];
+    s.firms.forEach(f => { if (!done[f.id]) done[f.id] = Date.now(); });
+    save();
+    const after = d.stops.slice(i + 1).find(x => !stopDone(x)) || d.stops.find(x => !stopDone(x));
+    if (after) window.open(navUrl(after, after.mode), "_blank");
+    render(false);
+    if (after) setTimeout(() => { scrollToStop(d.stops.indexOf(after)); MapView.focus(after); }, 50);
   });
   document.querySelectorAll(".num, .addr").forEach(e => e.onclick = () => MapView.focus(d.stops[+e.dataset.i]));
   document.getElementById("hide").onchange = e => { hideDone = e.target.checked; localStorage.setItem(STORE + "-hide", hideDone ? "1" : "0"); render(false); };
